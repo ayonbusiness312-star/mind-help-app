@@ -33,6 +33,7 @@ jobs:
           npm init -y
           npm install @capacitor/core@7 @capacitor/android@7
           npm install --save-dev @capacitor/cli@7
+
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.ayonx.mindhelp",
@@ -45,6 +46,55 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
+
+      - name: Add Mind Help Launcher Icon
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+
+          ICON="635e8638f4c0f129bc1d4a6ff0018a27.jpg"
+          RES="android/app/src/main/res"
+
+          test -f "$ICON"
+
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            case "$density" in
+              mdpi) size=48; fg=108 ;;
+              hdpi) size=72; fg=162 ;;
+              xhdpi) size=96; fg=216 ;;
+              xxhdpi) size=144; fg=324 ;;
+              xxxhdpi) size=192; fg=432 ;;
+            esac
+
+            mkdir -p "$RES/mipmap-$density"
+
+            convert "$ICON" -resize "${size}x${size}!" \
+              "$RES/mipmap-$density/ic_launcher.png"
+
+            convert "$ICON" -resize "${size}x${size}!" \
+              "$RES/mipmap-$density/ic_launcher_round.png"
+
+            convert "$ICON" -resize "${fg}x${fg}!" \
+              "$RES/mipmap-$density/ic_launcher_foreground.png"
+          done
+
+          mkdir -p "$RES/mipmap-anydpi-v26" "$RES/values"
+
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" \
+             "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
+
+          cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
+          <resources>
+              <color name="ic_launcher_background">#B90000</color>
+          </resources>
+          EOF
 
       - name: Build APK
         run: |
