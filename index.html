@@ -365,6 +365,7 @@ body.settings-open nav{display:none}
 <div class="balloons" id="balloons" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
+<script src="./backup-bridge.js"></script>
 <script>
 "use strict";
 /* ---------- constants ---------- */
@@ -1152,11 +1153,19 @@ function snapshotStorage() {
   entries.sort((a,b) => a.key.localeCompare(b.key));
   return { format: "PARADOX_BACKUP", version: 1, app: "Paradox", createdAt: new Date().toISOString(), entries };
 }
-function exportFullBackup(filenamePrefix = "paradox-backup") {
+async function exportFullBackup(filenamePrefix = "paradox-backup") {
   const backup = snapshotStorage();
   if (!backup.entries.length) throw new Error("No app data was found to back up.");
   const stamp = new Date().toISOString().replace(/[:.]/g,"-");
-  download(`${filenamePrefix}-${stamp}.json`, "application/json;charset=utf-8", JSON.stringify(backup));
+  const filename = `${filenamePrefix}-${stamp}.json`;
+  const content = JSON.stringify(backup);
+  if (window.ParadoxBackup && typeof window.ParadoxBackup.saveToDownloads === "function") {
+    await window.ParadoxBackup.saveToDownloads({ filename, content });
+  } else if (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) {
+    throw new Error("ফোনের Downloads-এ Backup সেভ করার Native ব্যবস্থা পাওয়া যায়নি। APK পুনরায় Build করুন।");
+  } else {
+    download(filename, "application/json;charset=utf-8", content);
+  }
   return backup.entries.length;
 }
 function validateBackup(data) {
@@ -1187,7 +1196,7 @@ async function importFullBackup(file) {
     const entries = validateBackup(parsed);
     const yes = await ask("Import Backup?", `এই Backup-এ ${entries.length}টি Data Item আছে। Import করলে বর্তমান App Data প্রতিস্থাপিত হবে। আগে বর্তমান ডেটার একটি Safety Backup ডাউনলোড হবে।`, "IMPORT");
     if (!yes) return;
-    const safetyCount = exportFullBackup("paradox-before-restore");
+    const safetyCount = await exportFullBackup("paradox-before-restore");
     const previous = snapshotStorage().entries;
     try {
       localStorage.clear();
@@ -1229,9 +1238,17 @@ function exportData(kind) {
 /* ---------- wiring ---------- */
 $("brandToggle").addEventListener("click", () => showView(view === "settings" ? settingsReturnView : "settings"));
 $("brandToggle").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("brandToggle").click(); } });
-$("exportBackup").addEventListener("click", () => {
-  try { const count = exportFullBackup(); $("backupStatus").textContent = `Backup তৈরি হয়েছে। ${count}টি Data Item ফাইলে সংরক্ষণের জন্য প্রস্তুত।`; toast("Backup file export started."); }
-  catch (e) { toast(e.message || "Backup তৈরি করা যায়নি।"); }
+$("exportBackup").addEventListener("click", async () => {
+  const button = $("exportBackup");
+  button.disabled = true;
+  try {
+    const count = await exportFullBackup();
+    $("backupStatus").textContent = `Backup সফলভাবে Downloads ফোল্ডারে সেভ হয়েছে। ${count}টি Data Item সংরক্ষিত হয়েছে।`;
+    toast("Backup saved to Downloads.");
+  } catch (e) {
+    $("backupStatus").textContent = e.message || "Backup ফাইল সেভ করা যায়নি।";
+    toast(e.message || "Backup তৈরি করা যায়নি।");
+  } finally { button.disabled = false; }
 });
 $("importBackup").addEventListener("click", () => $("backupFile").click());
 $("backupFile").addEventListener("change", e => importFullBackup(e.target.files && e.target.files[0]));

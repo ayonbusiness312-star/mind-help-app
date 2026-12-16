@@ -1,0 +1,187 @@
+name: Build Paradox APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Prepare app
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/android@7
+          npm install --save-dev @capacitor/cli@7 esbuild
+
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.ayonx.mindhelp",
+            "appName": "Paradox",
+            "webDir": "www"
+          }
+          EOF
+
+      - name: Create Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Add native Downloads backup bridge
+        run: |
+          mkdir -p android/app/src/main/java/com/ayonx/mindhelp
+          cat > android/app/src/main/java/com/ayonx/mindhelp/ParadoxBackupPlugin.java <<'EOF'
+          package com.ayonx.mindhelp;
+
+          import android.content.ContentValues;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Environment;
+          import android.provider.MediaStore;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.io.OutputStream;
+          import java.nio.charset.StandardCharsets;
+
+          @CapacitorPlugin(name = "ParadoxBackup")
+          public class ParadoxBackupPlugin extends Plugin {
+              @PluginMethod
+              public void saveToDownloads(PluginCall call) {
+                  String filename = call.getString("filename");
+                  String content = call.getString("content");
+                  if (filename == null || content == null) {
+                      call.reject("Backup filename or content is missing.");
+                      return;
+                  }
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                      call.reject("Direct Downloads backup requires Android 10 or newer.");
+                      return;
+                  }
+                  Uri uri = null;
+                  try {
+                      ContentValues values = new ContentValues();
+                      values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+                      values.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                      values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                      values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                      uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                      if (uri == null) throw new Exception("Android could not create the backup file.");
+                      try (OutputStream output = getContext().getContentResolver().openOutputStream(uri, "w")) {
+                          if (output == null) throw new Exception("Could not open the backup file.");
+                          output.write(content.getBytes(StandardCharsets.UTF_8));
+                          output.flush();
+                      }
+                      ContentValues ready = new ContentValues();
+                      ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                      getContext().getContentResolver().update(uri, ready, null, null);
+                      JSObject result = new JSObject();
+                      result.put("filename", filename);
+                      result.put("location", "Downloads");
+                      call.resolve(result);
+                  } catch (Exception error) {
+                      if (uri != null) getContext().getContentResolver().delete(uri, null, null);
+                      call.reject("Could not save backup to Downloads: " + error.getMessage(), error);
+                  }
+              }
+          }
+          EOF
+
+          cat > android/app/src/main/java/com/ayonx/mindhelp/MainActivity.java <<'EOF'
+          package com.ayonx.mindhelp;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(ParadoxBackupPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          EOF
+
+          cat > backup-bridge.js <<'EOF'
+          import { registerPlugin } from '@capacitor/core';
+          window.ParadoxBackup = registerPlugin('ParadoxBackup');
+          EOF
+          npx esbuild backup-bridge.js --bundle --format=iife --target=es2020 --outfile=www/backup-bridge.js
+
+      - name: Add Paradox Launcher Icon (safe adaptive padding)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+
+          ICON="paradox-icon.png"
+          RES="android/app/src/main/res"
+
+          test -f "$ICON"
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            case "$density" in
+              mdpi) size=48; fg=108 ;;
+              hdpi) size=72; fg=162 ;;
+              xhdpi) size=96; fg=216 ;;
+              xxhdpi) size=144; fg=324 ;;
+              xxxhdpi) size=192; fg=432 ;;
+            esac
+
+            mkdir -p "$RES/mipmap-$density"
+            # Regular launcher images use the padded white-square artwork.
+            convert "$ICON" -resize "${size}x${size}!" "$RES/mipmap-$density/ic_launcher.png"
+            convert "$ICON" -resize "${size}x${size}!" "$RES/mipmap-$density/ic_launcher_round.png"
+
+            # Adaptive foreground: remove white, preserve transparency, and center the
+            # already padded mark so Android's circular/squircle mask cannot crop it.
+            convert "$ICON" -fuzz 5% -transparent white -trim +repage \
+              -resize "${fg}x${fg}" -gravity center -background none \
+              -extent "${fg}x${fg}" "$RES/mipmap-$density/ic_launcher_foreground.png"
+          done
+
+          mkdir -p "$RES/mipmap-anydpi-v26" "$RES/values"
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
+          cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
+          <resources>
+              <color name="ic_launcher_background">#FFFFFF</color>
+          </resources>
+          EOF
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Paradox-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
