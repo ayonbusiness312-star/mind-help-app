@@ -406,10 +406,19 @@ function load() {
     storageOk = false; return memoryCopy;
   }
 }
+function syncNativeTimer() {
+  try {
+    if (window.ParadoxBridge && typeof window.ParadoxBridge.syncTimer === "function") {
+      const t = state.timer;
+      window.ParadoxBridge.syncTimer(t.phase, Number(t.endAt || 0), !!t.paused);
+    }
+  } catch (_) {}
+}
 function save() {
   memoryCopy = state;
   try { localStorage.setItem(KEY, JSON.stringify(state)); storageOk = true; }
   catch (e) { storageOk = false; toast("This browser is not saving data. History will be lost when the page closes."); }
+  syncNativeTimer();
 }
 let state = load();
 const findRecord = id => state.records.find(r => r.id === id);
@@ -1322,7 +1331,19 @@ try {
 } catch (e) {}
 setInterval(tick, 100);
 
-updateInput(); renderSettings(); tick(); renderData();
+updateInput(); renderSettings(); tick(); renderData(); syncNativeTimer();
+
+// Native haptic feedback for every interactive control (buttons, navigation, toggles and icons).
+document.addEventListener("click", function (event) {
+  const target = event.target && event.target.closest
+    ? event.target.closest('button, [role="button"], a, input[type="checkbox"], input[type="radio"], select, summary, [data-view]')
+    : null;
+  if (!target || target.disabled) return;
+  try {
+    if (window.ParadoxBridge && typeof window.ParadoxBridge.haptic === "function") window.ParadoxBridge.haptic();
+    else if (navigator.vibrate) navigator.vibrate(12);
+  } catch (_) {}
+}, true);
 </script>
 </body>
 </html>
