@@ -349,7 +349,13 @@ jobs:
           EOF
 
       - name: Build APK
+        env:
+          PARADOX_KEYSTORE_PASSWORD: ${{ secrets.PARADOX_KEYSTORE_PASSWORD }}
+          PARADOX_KEY_ALIAS: ${{ secrets.PARADOX_KEY_ALIAS }}
+          PARADOX_KEY_PASSWORD: ${{ secrets.PARADOX_KEY_PASSWORD }}
+          PARADOX_KEYSTORE_PATH: ${{ runner.temp }}/paradox-upload-key.jks
         run: |
+          test -s "$PARADOX_KEYSTORE_PATH"
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
