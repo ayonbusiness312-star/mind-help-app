@@ -312,6 +312,42 @@ jobs:
           <resources><color name="ic_launcher_background">#B90000</color></resources>
           EOF
 
+      - name: Configure permanent APK signing
+        env:
+          PARADOX_KEYSTORE_BASE64: ${{ secrets.PARADOX_KEYSTORE_BASE64 }}
+          PARADOX_KEYSTORE_PASSWORD: ${{ secrets.PARADOX_KEYSTORE_PASSWORD }}
+          PARADOX_KEY_ALIAS: ${{ secrets.PARADOX_KEY_ALIAS }}
+          PARADOX_KEY_PASSWORD: ${{ secrets.PARADOX_KEY_PASSWORD }}
+          PARADOX_KEYSTORE_PATH: ${{ runner.temp }}/paradox-upload-key.jks
+        run: |
+          set +x
+          test -n "$PARADOX_KEYSTORE_BASE64"
+          test -n "$PARADOX_KEYSTORE_PASSWORD"
+          test -n "$PARADOX_KEY_ALIAS"
+          test -n "$PARADOX_KEY_PASSWORD"
+          printf '%s' "$PARADOX_KEYSTORE_BASE64" | base64 --decode > "$PARADOX_KEYSTORE_PATH"
+          test -s "$PARADOX_KEYSTORE_PATH"
+          cat >> android/app/build.gradle <<'EOF'
+          android {
+              signingConfigs {
+                  paradox {
+                      storeFile file(System.getenv("PARADOX_KEYSTORE_PATH"))
+                      storePassword System.getenv("PARADOX_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("PARADOX_KEY_ALIAS")
+                      keyPassword System.getenv("PARADOX_KEY_PASSWORD")
+                  }
+              }
+              defaultConfig {
+                  versionCode 1000 + Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER"))
+              }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.paradox
+                  }
+              }
+          }
+          EOF
+
       - name: Build APK
         run: |
           cd android
