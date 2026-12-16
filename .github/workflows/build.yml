@@ -112,6 +112,7 @@ jobs:
           cat > "$JAVA/ParadoxBridge.java" <<'EOF'
           package com.ayonx.mindhelp;
 
+          import android.app.Activity;
           import android.content.ContentValues;
           import android.content.Context;
           import android.net.Uri;
@@ -125,7 +126,8 @@ jobs:
 
           public class ParadoxBridge {
               private final Context context;
-              public ParadoxBridge(Context c) { context = c.getApplicationContext(); }
+              private final Activity activity;
+              public ParadoxBridge(Activity a) { activity = a; context = a.getApplicationContext(); }
 
               @JavascriptInterface
               public String saveToDownloads(String filename, String content) {
@@ -160,19 +162,10 @@ jobs:
 
               @JavascriptInterface
               public void haptic() {
-                  try {
-                      if (context instanceof Activity) {
-                          ((Activity)context).runOnUiThread(() -> {});
-                      }
-                      // The app window performs a subtle native haptic through its current decor view.
-                      android.os.Handler h = new android.os.Handler(context.getMainLooper());
-                      h.post(() -> {
-                          try {
-                              android.view.View v = ((Activity)context).getWindow().getDecorView();
-                              v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                          } catch (Exception ignored) {}
-                      });
-                  } catch (Exception ignored) {}
+                  activity.runOnUiThread(() -> {
+                      try { activity.getWindow().getDecorView().performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); }
+                      catch (Exception ignored) {}
+                  });
               }
           }
           EOF
