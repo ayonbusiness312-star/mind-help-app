@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - paradox-update-dec-2026
 
 jobs:
   build:
