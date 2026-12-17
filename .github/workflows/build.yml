@@ -36,7 +36,7 @@ jobs:
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.ayonx.mindhelp",
-            "appName": "Paradox",
+            "appName": "Paradox Restore Test",
             "webDir": "www"
           }
           EOF
