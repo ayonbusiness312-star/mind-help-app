@@ -799,7 +799,7 @@ function pickDay(event) {
    items: {id, name, image, createdDay, deletedDay}   (name and image never change)
    days:  {"YYYY-MM-DD": {itemId: "green" | "red"}}   (no entry means white)
    A new date has no entries, so every task is white again; past dates are never rewritten. */
-const CHECK_KEY = "focus.checker.v1", CHECK_MAX = 10;
+const CHECK_KEY = "focus.checker.v1", CHECK_MAX = 15;
 const emptyChecker = () => ({ version: 2, daily: true, items: [], days: {} });
 const nextDay = () => dayKey(addDays(new Date(now()), 1));
 /* on the checker on that day? Nothing is erased at midnight: the period simply ends. */
@@ -866,7 +866,7 @@ function toDaily(c, raw) {
   saveChecker(c);
   return c;
 }
-const CHECK_SAVED_MAX = 20;
+const CHECK_SAVED_MAX = 25;
 const saved = c => c.items.filter(i => !i.hidden);
 const lookOn = (i, key) => i.versions.find(v => key < v.until) || i;
 /* returns false when nothing could be written (for example, storage is full) */
@@ -966,7 +966,7 @@ let pickedImage = "", imageTicket = 0, editingId = null;
 function updateSave() { $("addSave").disabled = !(cleanTask($("checkName").value) && pickedImage); }
 function openAdd(editId) {
   const c = loadChecker(), item = typeof editId === "string" ? saved(c).find(i => i.id === editId) : null;
-  if (!item && saved(c).length >= CHECK_SAVED_MAX) return toast("The Library holds 20 tasks. Long-press one to edit it.");
+  if (!item && saved(c).length >= CHECK_SAVED_MAX) return toast("The Library holds 25 tasks. Long-press one to edit it.");
   imageTicket++; editingId = item ? item.id : null; pickedImage = item ? item.image : "";
   $("addForm").reset(); $("addError").textContent = "";
   $("addTitle").textContent = item ? "Edit Task" : "Add Task";
@@ -1016,7 +1016,7 @@ function saveNewCheck(event) {
   const problem = !name ? "Enter a task name."
     : !pickedImage ? "Choose an image."
     : editingId && !item ? "This task no longer exists."
-    : !item && saved(c).length >= CHECK_SAVED_MAX ? "Maximum 20 tasks."
+    : !item && saved(c).length >= CHECK_SAVED_MAX ? "Maximum 25 tasks."
     : saved(c).some(i => i !== item && i.name.toLowerCase() === name.toLowerCase()) ? "That task already exists." : "";
   if (problem) return void ($("addError").textContent = problem);
   if (item) {
@@ -1044,7 +1044,7 @@ function addToChecker(id) {
   const c = loadChecker(), today = dayKey(now()), item = saved(c).find(i => i.id === id);
   if (!item) return renderLibrary();
   if (isOn(item)) return toast("Already in Daily Checker.");
-  if (activeItems(c).length >= CHECK_MAX) return toast("Daily Checker already has 10 tasks. Remove one first.");
+  if (activeItems(c).length >= CHECK_MAX) return toast("Daily Checker already has 15 tasks. Remove one first.");
   const last = item.periods[item.periods.length - 1];
   if (last && (!last[1] || last[1] >= today)) last[1] = nextDay(); else item.periods.push([today, nextDay()]);
   item.createdDay = item.periods[0][0]; item.deletedDay = nextDay();
