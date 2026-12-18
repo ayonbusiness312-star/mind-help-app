@@ -30,6 +30,10 @@ jobs:
           mkdir -p www
           cp index.html www/index.html
           cp backup-bridge.js www/backup-bridge.js
+          base64 --decode 20261218_103859.jpg.b64 > 20261218_103859.jpg
+          base64 --decode 20261218_113222.jpg.b64 > 20261218_113222.jpg
+          cat assets/complete-session-*.b64 > /tmp/complete-session.png.b64
+          base64 --decode /tmp/complete-session.png.b64 > file_00000000d1988211a3ba3a54eb470296.png
           cp 20261218_103859.jpg www/focus-mode.jpg
           cp 20261218_113222.jpg www/rest-mode.jpg
           cp file_00000000d1988211a3ba3a54eb470296.png www/complete-session.png
