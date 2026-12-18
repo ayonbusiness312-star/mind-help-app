@@ -43,6 +43,7 @@ input[type=text]:focus{border-color:var(--ink);outline:0}
 .hint{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin:6px 4px 10px}
 .btn{min-height:52px;width:100%;border-radius:18px;font-weight:800;letter-spacing:.06em;background:var(--theme);color:var(--on);transition:opacity .2s,transform .1s}
 .btn:active:not(:disabled){transform:scale(.98)}
+.ready-session{background:#F4515B;color:#fff}
 .btn:disabled{opacity:.38}
 .btn.soft{background:var(--tint);color:var(--ink)}
 .row{display:flex;gap:8px}
@@ -52,11 +53,10 @@ input[type=text]:focus{border-color:var(--ink);outline:0}
 .congrats h2{font-size:clamp(21px,6.8vw,28px);font-weight:900;line-height:1.2}
 .pop{animation:pop .7s cubic-bezier(.2,.8,.3,1) both}
 @keyframes pop{0%{opacity:0;transform:scale(.3)}60%{opacity:1;transform:scale(1.12)}80%{transform:scale(.96)}100%{transform:scale(1)}}
-.balloons{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:15}
-.balloon{position:absolute;top:100%;width:38px;height:48px;border-radius:50% 50% 48% 48%;background:var(--b);box-shadow:inset -7px -8px 0 rgba(0,0,0,.08);animation:rise var(--dur) cubic-bezier(.3,.2,.6,1) var(--delay) both}
-.balloon::before{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-5px;border:5px solid transparent;border-top:0;border-bottom:8px solid var(--b)}
-.balloon::after{content:"";position:absolute;left:50%;top:calc(100% + 7px);width:1px;height:34px;background:rgba(0,0,0,.25)}
-@keyframes rise{0%{transform:translate(0,0) rotate(-4deg);opacity:1}50%{transform:translate(var(--sway),-60vh) rotate(5deg)}85%{opacity:1}100%{transform:translate(0,calc(-100vh - 110px)) rotate(-3deg);opacity:0}}
+.party-burst{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:15}
+.party-piece{position:absolute;top:var(--y);width:7px;height:13px;border-radius:2px;background:var(--c);opacity:0;animation:party-side 1.65s cubic-bezier(.12,.72,.24,1) var(--delay) both}
+@keyframes party-side{0%{opacity:0;transform:translateX(0) translateY(0) rotate(0) scale(.6)}12%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translateX(var(--travel)) translateY(var(--drop)) rotate(var(--spin)) scale(.85)}}
+@media(prefers-reduced-motion:reduce){.party-piece{animation:none!important;display:none}}
 .congrats p{font-weight:700;letter-spacing:.06em;font-size:13px}
 .wait{text-align:center;font-weight:800;color:var(--ink);background:var(--tint);border-radius:16px;padding:15px 8px;margin-bottom:10px;font-size:14px}
 .goal{background:var(--ink);color:#fff;border-radius:16px;padding:12px;text-align:center;font-weight:800;margin-bottom:10px}
@@ -215,7 +215,7 @@ body.settings-open nav{display:none}
       </div>
       <div id="goalDone" class="goal" hidden>★ DAILY GOAL ACHIEVED ★</div>
       <div id="wait" class="wait" hidden></div>
-      <button class="btn" id="readyBtn" type="button" hidden>🚀 Ready for another session?</button>
+      <button class="btn ready-session" id="readyBtn" type="button" hidden>🚀 Ready for another session?</button>
       <form id="taskForm" autocomplete="off">
         <label class="label" for="taskInput">WHAT ARE YOU FOCUSING ON?</label>
         <input type="text" id="taskInput" maxlength="120" placeholder="Write your task for this session..." enterkeyhint="go">
@@ -362,7 +362,7 @@ body.settings-open nav{display:none}
     <div class="row" style="margin-top:14px"><button class="btn soft" type="button" id="menuCancel">CANCEL</button><button class="btn" type="button" id="menuEdit">EDIT</button></div>
   </div>
 </div>
-<div class="balloons" id="balloons" aria-hidden="true"></div>
+<div class="party-burst" id="partyBurst" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="./backup-bridge.js"></script>
@@ -562,18 +562,21 @@ const cleanTask = s => s.replace(/[​-‍⁠﻿]/g, "").replace(/\s+/g, " ").tr
 const canStart = () => state.timer.phase === "idle";
 const isCelebrating = () => state.timer.phase === "done" && (state.timer.celebrate || now() < state.timer.waitUntil);
 
-function launchBalloons() {
+function launchPartyBurst() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const colors = ["#F4515B","#8565D8","#FFC93C","#3EC1D3","#FF8FB1","#526B1C"];
-  $("balloons").innerHTML = "";
-  for (let i = 0; i < 12; i++) {
-    const b = document.createElement("i");
-    b.className = "balloon";
-    b.style.cssText = `left:${3 + i * 7.6 + Math.random() * 3}%;--b:${colors[i % colors.length]};--dur:${2.2 + Math.random() * .5}s;--delay:${Math.random() * .4}s;--sway:${Math.random() * 44 - 22}px`;
-    b.addEventListener("animationend", () => b.remove());
-    $("balloons").appendChild(b);
+  const root = $("partyBurst");
+  root.innerHTML = "";
+  for (let i = 0; i < 42; i++) {
+    const leftSide = i % 2 === 0;
+    const piece = document.createElement("i");
+    piece.className = "party-piece";
+    const outward = 24 + Math.random() * 58;
+    piece.style.cssText = `left:${leftSide ? "-8px" : "calc(100% + 8px)"};--y:${12 + Math.random()*65}%;--c:${colors[i % colors.length]};--delay:${Math.random()*.22}s;--travel:${leftSide ? outward+"vw" : "-"+outward+"vw"};--drop:${30+Math.random()*36}vh;--spin:${Math.random()*900-450}deg`;
+    piece.addEventListener("animationend", () => piece.remove());
+    root.appendChild(piece);
   }
-  setTimeout(() => $("balloons").innerHTML = "", WAIT_MS + 500);
+  setTimeout(() => { root.innerHTML = ""; }, 2300);
 }
 /* popup + balloons once per completed session; the 3 s pause starts when it is actually seen */
 function celebrate() {
@@ -582,7 +585,7 @@ function celebrate() {
   const t = state.timer;
   if (t.phase !== "done" || !t.celebrate) return;
   t.celebrate = false; t.waitUntil = now() + WAIT_MS;
-  save(); launchBalloons();
+  save(); launchPartyBurst();
 }
 function newSession() {
   unlockAudio();
