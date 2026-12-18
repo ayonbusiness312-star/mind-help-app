@@ -50,6 +50,7 @@ input[type=text]:focus{border-color:var(--ink);outline:0}
 .task{background:var(--tint);border-radius:16px;padding:12px 14px;margin-bottom:10px;overflow-wrap:anywhere;font-weight:600}
 .status{text-align:center;color:var(--muted);font-size:14px;margin-bottom:10px}
 .congrats{text-align:center;color:var(--ink);margin-bottom:8px}
+.complete-hero{display:block;width:100%;height:auto;max-height:220px;object-fit:contain;border-radius:12px;margin:0 auto 10px}
 .congrats h2{font-size:clamp(21px,6.8vw,28px);font-weight:900;line-height:1.2}
 .pop{animation:pop .7s cubic-bezier(.2,.8,.3,1) both}
 @keyframes pop{0%{opacity:0;transform:scale(.3)}60%{opacity:1;transform:scale(1.12)}80%{transform:scale(.96)}100%{transform:scale(1)}}
@@ -210,6 +211,7 @@ body.settings-open nav{display:none}
 
     <div class="card">
       <div id="congrats" class="congrats pop" hidden role="status">
+        <img class="complete-hero" src="complete-session.png" alt="Session complete">
         <h2>CONGRATULATIONS!</h2>
         <p>ONE SESSION COMPLETE</p>
       </div>
@@ -440,17 +442,36 @@ function play(...names) {
   if (!audio || audio.state !== "running") { toast("Time is up. Sound is blocked until you tap the screen."); return; }
   const vol = state.settings.volume / 100, t0 = audio.currentTime + .03;
   if (!vol) return;
-  names.forEach(name => TUNES[name].forEach(([freq, at, len]) => {
-    const osc = audio.createOscillator(), gain = audio.createGain();
-    const strong = name === "complete" && at < 1;
-    osc.type = strong ? "square" : "sine";
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(.0001, t0 + at);
-    gain.gain.exponentialRampToValueAtTime(Math.max(.001, vol * (strong ? .8 : .6)), t0 + at + .02);
-    gain.gain.exponentialRampToValueAtTime(.0001, t0 + at + len);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(t0 + at); osc.stop(t0 + at + len + .02);
-  }));
+  names.forEach(name => {
+    if (name === "applause") {
+      const length = Math.floor(audio.sampleRate * .14);
+      const noise = audio.createBuffer(1, length, audio.sampleRate);
+      const samples = noise.getChannelData(0);
+      for (let i = 0; i < length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / length * .35);
+      for (let i = 0; i < 34; i++) {
+        const at = t0 + i * .105 + Math.random() * .055;
+        const src = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
+        src.buffer = noise; filter.type = "bandpass"; filter.frequency.value = 1450 + Math.random() * 1100; filter.Q.value = .7;
+        gain.gain.setValueAtTime(.0001, at);
+        gain.gain.exponentialRampToValueAtTime(Math.max(.001, vol * (.12 + Math.random() * .16)), at + .008);
+        gain.gain.exponentialRampToValueAtTime(.0001, at + .13);
+        src.connect(filter).connect(gain).connect(audio.destination);
+        src.start(at); src.stop(at + .15);
+      }
+      return;
+    }
+    (TUNES[name] || []).forEach(([freq, at, len]) => {
+      const osc = audio.createOscillator(), gain = audio.createGain();
+      const strong = name === "complete" && at < 1;
+      osc.type = strong ? "square" : "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(.0001, t0 + at);
+      gain.gain.exponentialRampToValueAtTime(Math.max(.001, vol * (strong ? .8 : .6)), t0 + at + .02);
+      gain.gain.exponentialRampToValueAtTime(.0001, t0 + at + len);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t0 + at); osc.stop(t0 + at + len + .02);
+    });
+  });
 }
 
 /* ---------- rolling wheels ---------- */
@@ -585,7 +606,7 @@ function celebrate() {
   const t = state.timer;
   if (t.phase !== "done" || !t.celebrate) return;
   t.celebrate = false; t.waitUntil = now() + WAIT_MS;
-  save(); launchPartyBurst();
+  save(); launchPartyBurst(); play("applause");
 }
 function newSession() {
   unlockAudio();
