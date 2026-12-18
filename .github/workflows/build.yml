@@ -69,8 +69,8 @@ jobs:
           JAVA="$APP/java/com/ayonx/mindhelp"
           mkdir -p "$JAVA"
           mkdir -p "$APP/res/drawable-nodpi"
-          cp 20261218_103859.jpg "$APP/res/drawable-nodpi/paradox_focus.jpg"
-          cp 20261218_113222.jpg "$APP/res/drawable-nodpi/paradox_rest.jpg"
+          cp /tmp/paradox-focus.jpg "$APP/res/drawable-nodpi/paradox_focus.jpg"
+          cp /tmp/paradox-rest.jpg "$APP/res/drawable-nodpi/paradox_rest.jpg"
           cat > "$APP/AndroidManifest.xml.tmp" <<'EOF'
           EOF
           python3 - <<'PY'
