@@ -1205,8 +1205,12 @@ async function importFullBackup(file) {
     const entries = validateBackup(parsed);
     const yes = await ask("Import Backup?", `এই Backup-এ ${entries.length}টি Data Item আছে। Import করলে বর্তমান App Data প্রতিস্থাপিত হবে। আগে বর্তমান ডেটার একটি Safety Backup ডাউনলোড হবে।`, "IMPORT");
     if (!yes) return;
-    const safetyCount = await exportFullBackup("paradox-before-restore");
     const previous = snapshotStorage().entries;
+    // A fresh install has no existing data, so there is nothing to safety-export.
+    // Skip the safety export only when storage is empty; preserve it otherwise.
+    const safetyCount = previous.length
+      ? await exportFullBackup("paradox-before-restore")
+      : 0;
     try {
       localStorage.clear();
       for (const item of entries) localStorage.setItem(item.key, item.value);
