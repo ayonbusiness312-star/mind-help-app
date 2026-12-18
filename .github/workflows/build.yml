@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - paradox-update-dec-2026
+      - paradox-session-notification-update
 
 jobs:
   build:
@@ -29,6 +30,9 @@ jobs:
           mkdir -p www
           cp index.html www/index.html
           cp backup-bridge.js www/backup-bridge.js
+          cp 20261218_103859.jpg www/focus-mode.jpg
+          cp 20261218_113222.jpg www/rest-mode.jpg
+          cp file_00000000d1988211a3ba3a54eb470296.png www/complete-session.png
           npm init -y
           npm install @capacitor/core@7 @capacitor/android@7
           npm install --save-dev @capacitor/cli@7
@@ -51,6 +55,9 @@ jobs:
           APP=android/app/src/main
           JAVA="$APP/java/com/ayonx/mindhelp"
           mkdir -p "$JAVA"
+          mkdir -p "$APP/res/drawable-nodpi"
+          cp 20261218_103859.jpg "$APP/res/drawable-nodpi/paradox_focus.jpg"
+          cp 20261218_113222.jpg "$APP/res/drawable-nodpi/paradox_rest.jpg"
           cat > "$APP/AndroidManifest.xml.tmp" <<'EOF'
           EOF
           python3 - <<'PY'
@@ -180,6 +187,7 @@ jobs:
           import android.app.NotificationChannel;
           import android.app.NotificationManager;
           import android.app.PendingIntent;
+          import android.graphics.BitmapFactory;
           import android.content.BroadcastReceiver;
           import android.content.Context;
           import android.content.Intent;
@@ -246,7 +254,11 @@ jobs:
                     .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                     .setContentTitle("Paradox")
                     .setContentText(message)
-                    .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
+                    .setLargeIcon(BitmapFactory.decodeResource(c, focus ? R.drawable.paradox_focus : R.drawable.paradox_rest))
+                    .setStyle(new NotificationCompat.BigPictureStyle()
+                      .bigPicture(BitmapFactory.decodeResource(c, focus ? R.drawable.paradox_focus : R.drawable.paradox_rest))
+                      .bigLargeIcon((android.graphics.Bitmap)null)
+                      .setSummaryText(message))
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
