@@ -27,16 +27,25 @@ jobs:
 
       - name: Prepare web app and Capacitor
         run: |
+          set -euo pipefail
           mkdir -p www
+          test -s index.html
+          test -s backup-bridge.js
+          test -s 20261218_103859.jpg.b64
+          test -s 20261218_113222.jpg.b64
+          test -s assets/complete-session-1.b64
           cp index.html www/index.html
           cp backup-bridge.js www/backup-bridge.js
-          base64 --decode 20261218_103859.jpg.b64 > 20261218_103859.jpg
-          base64 --decode 20261218_113222.jpg.b64 > 20261218_113222.jpg
-          cat assets/complete-session-*.b64 > /tmp/complete-session.png.b64
-          base64 --decode /tmp/complete-session.png.b64 > file_00000000d1988211a3ba3a54eb470296.png
-          cp 20261218_103859.jpg www/focus-mode.jpg
-          cp 20261218_113222.jpg www/rest-mode.jpg
-          cp file_00000000d1988211a3ba3a54eb470296.png www/complete-session.png
+          base64 --decode 20261218_103859.jpg.b64 > /tmp/paradox-focus.jpg
+          base64 --decode 20261218_113222.jpg.b64 > /tmp/paradox-rest.jpg
+          base64 --decode assets/complete-session-1.b64 > /tmp/paradox-complete.png
+          test -s /tmp/paradox-focus.jpg
+          test -s /tmp/paradox-rest.jpg
+          test -s /tmp/paradox-complete.png
+          cp /tmp/paradox-focus.jpg www/focus-mode.jpg
+          cp /tmp/paradox-rest.jpg www/rest-mode.jpg
+          cp /tmp/paradox-complete.png www/complete-session.png
+          file www/focus-mode.jpg www/rest-mode.jpg www/complete-session.png
           npm init -y
           npm install @capacitor/core@7 @capacitor/android@7
           npm install --save-dev @capacitor/cli@7
